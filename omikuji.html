@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>おみくじ堂</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --vermilion: #c0392b;
+    --deep-red: #8b1a1a;
+    --gold: #c9a84c;
+    --gold-light: #f0d080;
+    --ink: #1a1008;
+    --paper: #f5ead0;
+    --paper-dark: #e8d5b0;
+    --shadow: rgba(80,20,0,0.25);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d0805;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Noto Serif JP', serif;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* 星・光の粒 */
+  .sparks {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .spark {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: var(--gold-light);
+    border-radius: 50%;
+    animation: twinkle var(--dur) var(--delay) infinite ease-in-out;
+    opacity: 0;
+  }
+  @keyframes twinkle {
+    0%,100% { opacity: 0; transform: scale(0.5); }
+    50% { opacity: 0.8; transform: scale(1.5); }
+  }
+
+  /* 鳥居シルエット（背景装飾） */
+  .torii-bg {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 420px;
+    height: 320px;
+    opacity: 0.07;
+    pointer-events: none;
+  }
+
+  /* メインコンテナ */
+  .shrine {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+    position: relative;
+    z-index: 10;
+    padding: 20px;
+  }
+
+  /* タイトル */
+  .title-block {
+    text-align: center;
+    animation: fadeDown 1s ease both;
+  }
+  .title-kanji {
+    font-size: clamp(48px, 12vw, 80px);
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 40px rgba(201,168,76,0.5), 0 2px 0 var(--deep-red);
+    letter-spacing: 0.15em;
+    line-height: 1;
+  }
+  .title-sub {
+    font-size: 13px;
+    color: #a08060;
+    letter-spacing: 0.3em;
+    margin-top: 6px;
+  }
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* おみくじ箱 */
+  .box-wrap {
+    animation: fadeUp 1s 0.3s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .omikuji-box {
+    width: 160px;
+    height: 200px;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s;
+  }
+  .omikuji-box:hover { transform: scale(1.04); }
+  .omikuji-box:active { transform: scale(0.96); }
+
+  .box-body {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(160deg, #8b1a1a 0%, #5a0e0e 60%, #3a0808 100%);
+    border-radius: 8px 8px 4px 4px;
+    border: 2px solid var(--gold);
+    box-shadow: 0 8px 40px rgba(139,26,26,0.6), inset 0 1px 0 rgba(255,220,120,0.3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .box-body::before {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .box-body::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 40%;
+    background: linear-gradient(to bottom, rgba(255,200,100,0.12), transparent);
+    border-radius: 8px 8px 0 0;
+    pointer-events: none;
+  }
+
+  .box-kanji {
+    font-size: 36px;
+    color: var(--gold);
+    font-weight: 900;
+    text-shadow: 0 0 20px rgba(201,168,76,0.8);
+    writing-mode: vertical-rl;
+    letter-spacing: 0.1em;
+  }
+  .box-label {
+    font-size: 10px;
+    color: rgba(201,168,76,0.7);
+    letter-spacing: 0.25em;
+  }
+
+  .tap-hint {
+    font-size: 12px;
+    color: #806040;
+    letter-spacing: 0.2em;
+    animation: pulse 2s 1s infinite ease-in-out;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  /* ===== 結果表示 ===== */
+  .result-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5,2,0,0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+    padding: 20px;
+  }
+  .result-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .result-scroll {
+    width: min(420px, 100%);
+    background: var(--paper);
+    border: 3px solid var(--gold);
+    border-radius: 4px;
+    box-shadow: 0 0 60px rgba(201,168,76,0.3), 0 20px 60px rgba(0,0,0,0.8);
+    position: relative;
+    overflow: hidden;
+    transform: scale(0.8) translateY(40px);
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: none;
+  }
+  .result-overlay.active .result-scroll {
+    transform: scale(1) translateY(0);
+  }
+
+  /* 掛け軸の上下の黒帯 */
+  .scroll-top, .scroll-bottom {
+    height: 24px;
+    background: linear-gradient(to right, #2a1800, #5a3000, #2a1800);
+    border-bottom: 2px solid var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .scroll-bottom {
+    border-top: 2px solid var(--gold);
+    border-bottom: none;
+  }
+  .scroll-rod {
+    width: 60%;
+    height: 3px;
+    background: linear-gradient(to right, transparent, var(--gold), transparent);
+    border-radius: 2px;
+  }
+
+  .scroll-inner {
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(201,168,76,0.08) 0%, transparent 70%),
+      var(--paper);
+  }
+
+  /* 和柄の飾り線 */
+  .deco-line {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold), transparent);
+  }
+
+  .result-type {
+    font-size: clamp(52px, 14vw, 72px);
+    font-weight: 900;
+    color: var(--vermilion);
+    text-shadow: 2px 2px 0 rgba(139,26,26,0.3);
+    letter-spacing: 0.1em;
+    line-height: 1;
+    text-align: center;
+  }
+  .result-type.lucky { color: var(--deep-red); }
+  .result-type.bad { color: #4a5a8a; }
+
+  .result-keyword {
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.4em;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .result-message {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 15px;
+    color: var(--ink);
+    line-height: 2;
+    text-align: center;
+    padding: 0 8px;
+  }
+
+  .result-fortune-items {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .fortune-item {
+    background: var(--paper-dark);
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 3px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .fortune-label {
+    color: var(--gold);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    margin-bottom: 3px;
+  }
+  .fortune-value {
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .close-btn {
+    background: var(--vermilion);
+    color: #fff;
+    border: none;
+    padding: 10px 36px;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    border-radius: 2px;
+    box-shadow: 0 3px 0 var(--deep-red);
+    transition: transform 0.1s, box-shadow 0.1s;
+    margin-top: 4px;
+  }
+  .close-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--deep-red); }
+  .close-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--deep-red); }
+
+  /* 花吹雪 */
+  .petals-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99;
+    overflow: hidden;
+  }
+  .petal {
+    position: absolute;
+    top: -20px;
+    font-size: 16px;
+    animation: fallPetal var(--fall-dur) var(--fall-delay) ease-in both;
+  }
+  @keyframes fallPetal {
+    0% { transform: translateX(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateX(var(--drift)) translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* 揺れアニメ（タップ時） */
+  @keyframes shake {
+    0%,100% { transform: rotate(0deg); }
+    20% { transform: rotate(-8deg) scale(1.05); }
+    40% { transform: rotate(8deg) scale(1.05); }
+    60% { transform: rotate(-5deg); }
+    80% { transform: rotate(5deg); }
+  }
+  .shaking { animation: shake 0.5s ease; }
+</style>
+</head>
+<body>
+
+<!-- 星 -->
+<div class="sparks" id="sparks"></div>
+
+<!-- 鳥居シルエット -->
+<svg class="torii-bg" viewBox="0 0 420 320" fill="#c9a84c">
+  <!-- 笠木 -->
+  <rect x="20" y="40" width="380" height="22" rx="4"/>
+  <!-- 島木 -->
+  <rect x="40" y="72" width="340" height="16" rx="2"/>
+  <!-- 柱 -->
+  <rect x="60" y="88" width="30" height="232"/>
+  <rect x="330" y="88" width="30" height="232"/>
+  <!-- 貫 -->
+  <rect x="50" y="140" width="320" height="14" rx="2"/>
+  <!-- 根巻き -->
+  <rect x="52" y="300" width="46" height="20" rx="3"/>
+  <rect x="322" y="300" width="46" height="20" rx="3"/>
+</svg>
+
+<div class="shrine">
+  <div class="title-block">
+    <div class="title-kanji">おみくじ</div>
+    <div class="title-sub">— 御 神 籤 堂 —</div>
+  </div>
+
+  <div class="box-wrap">
+    <div class="omikuji-box" id="omikujiBox" onclick="drawOmikuji()">
+      <div class="box-body">
+        <div class="box-kanji">御神籤</div>
+        <div class="box-label">OMIKUJI</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tap-hint" id="tapHint">タップして運勢を占う</div>
+</div>
+
+<!-- 結果オーバーレイ -->
+<div class="result-overlay" id="resultOverlay">
+  <div class="result-scroll">
+    <div class="scroll-top"><div class="scroll-rod"></div></div>
+    <div class="scroll-inner">
+      <div class="deco-line"></div>
+      <div class="result-type" id="resultType"></div>
+      <div class="result-keyword" id="resultKeyword"></div>
+      <div class="deco-line"></div>
+      <div class="result-message" id="resultMessage"></div>
+      <div class="result-fortune-items" id="resultItems"></div>
+      <button class="close-btn" onclick="closeResult()">もう一度引く</button>
+    </div>
+    <div class="scroll-bottom"><div class="scroll-rod"></div></div>
+  </div>
+</div>
+
+<div class="petals-container" id="petals"></div>
+
+<script>
+// === おみくじデータ（オリジナル） ===
+const fortunes = [
+  {
+    type: "大大吉",
+    keyword: "〜 天に選ばれし者 〜",
+    color: "#8b1a1a",
+    message: "宇宙の全エネルギーがあなたに味方している。\n今すぐ宝くじを買いに行きなさい。\n猫もあなたを好きになる。",
+    items: [
+      { label: "恋愛運", value: "爆発的" },
+      { label: "金運", value: "拾い物あり" },
+      { label: "ラッキー食", value: "たまごかけご飯" },
+      { label: "注意", value: "調子に乗るな" },
+    ]
+  },
+  {
+    type: "大吉",
+    keyword: "〜 風向き良好 〜",
+    color: "#c0392b",
+    message: "春風のように穏やかな運気。\n行動したいことは今日が吉日。\n「ありがとう」の一言が扉を開く。",
+    items: [
+      { label: "恋愛運", value: "じわじわ上昇" },
+      { label: "金運", value: "堅調" },
+      { label: "ラッキー物", value: "古い手紙" },
+      { label: "注意", value: "食べすぎ注意" },
+    ]
+  },
+  {
+    type: "中吉",
+    keyword: "〜 静かな前進 〜",
+    color: "#7a5a00",
+    message: "焦らずとも、亀は着実にゴールへ向かう。\n急いては事を仕損じる。\n夕方に良いニュースが届くかも。",
+    items: [
+      { label: "恋愛運", value: "温め中" },
+      { label: "金運", value: "節約が吉" },
+      { label: "ラッキー色", value: "山吹色" },
+      { label: "注意", value: "忘れ物に要注意" },
+    ]
+  },
+  {
+    type: "吉",
+    keyword: "〜 普通という奇跡 〜",
+    color: "#2d6a2d",
+    message: "今日は「普通の日」。\nしかし普通とは、実は最大の幸せである。\n昨日より0.1%だけ良くなればそれでよし。",
+    items: [
+      { label: "恋愛運", value: "現状維持" },
+      { label: "金運", value: "ジワ増え" },
+      { label: "ラッキー行動", value: "深呼吸3回" },
+      { label: "注意", value: "比べすぎるな" },
+    ]
+  },
+  {
+    type: "末吉",
+    keyword: "〜 遅咲きの花 〜",
+    color: "#3a5a80",
+    message: "今はまだ種が芽吹く前の時。\n土の下で根を張り、力を蓄えよ。\nもう少し待てば必ず春が来る。",
+    items: [
+      { label: "恋愛運", value: "シャイ期" },
+      { label: "金運", value: "来月に期待" },
+      { label: "ラッキー言葉", value: "「まあいっか」" },
+      { label: "注意", value: "焦り禁止" },
+    ]
+  },
+  {
+    type: "小吉",
+    keyword: "〜 小さな喜びに宿る神 〜",
+    color: "#5a6a30",
+    message: "大きな幸運より、小さな幸福を探せ。\n今日のコーヒーはいつもより美味しいはず。\n猫を見かけたら一日ラッキー確定。",
+    items: [
+      { label: "恋愛運", value: "さりげなく" },
+      { label: "金運", value: "小銭拾うかも" },
+      { label: "ラッキー動物", value: "すずめ" },
+      { label: "注意", value: "悲観しすぎ禁止" },
+    ]
+  },
+  {
+    type: "凶",
+    keyword: "〜 嵐の後に虹あり 〜",
+    color: "#4a4a7a",
+    message: "試練の風が吹いているが、それもまた修行。\n「最悪な日」こそ最高のネタになる。\n笑い飛ばした者が最終的に勝つ。",
+    items: [
+      { label: "恋愛運", value: "タイミング悪" },
+      { label: "金運", value: "財布を見直せ" },
+      { label: "ラッキーアイテム", value: "お守り" },
+      { label: "注意", value: "全部" },
+    ]
+  },
+  {
+    type: "大凶",
+    keyword: "〜 底を打てば後は上昇のみ 〜",
+    color: "#2a2a5a",
+    message: "おめでとう。最底辺に到達した。\nここからは上がるしかない。\n今日は何もせず静かに過ごすのが最善策。",
+    items: [
+      { label: "恋愛運", value: "封印推奨" },
+      { label: "金運", value: "財布を閉じよ" },
+      { label: "ラッキーアクション", value: "家で寝る" },
+      { label: "注意", value: "あらゆること" },
+    ]
+  },
+  {
+    type: "謎吉",
+    keyword: "〜 神のみぞ知る 〜",
+    color: "#6a2a6a",
+    message: "この運勢は神様が分類を諦めたもの。\n良いのか悪いのか、それが問題だ。\nとりあえず前に進め。なんとかなる。",
+    items: [
+      { label: "恋愛運", value: "謎" },
+      { label: "金運", value: "謎" },
+      { label: "ラッキー数字", value: "3.14159..." },
+      { label: "注意", value: "深読みするな" },
+    ]
+  },
+  {
+    type: "爆吉",
+    keyword: "〜 存在するだけで吉 〜",
+    color: "#8b3a00",
+    message: "今日あなたが生きているだけで宇宙は喜んでいる。\n呼吸するたびに運気上昇。\nこのおみくじを見た瞬間から運命が変わった。",
+    items: [
+      { label: "恋愛運", value: "告白OK日" },
+      { label: "金運", value: "棚ぼた注意" },
+      { label: "ラッキー場所", value: "図書館" },
+      { label: "注意", value: "有頂天注意" },
+    ]
+  },
+];
+
+// 重みつき抽選（大凶・謎吉はレア）
+const weights = [3, 15, 20, 25, 15, 12, 6, 1, 2, 1];
+
+function weightedRandom() {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return i;
+  }
+  return 0;
+}
+
+// 星を生成
+function createSparks() {
+  const container = document.getElementById('sparks');
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    s.style.cssText = `
+      left: ${Math.random()*100}%;
+      top: ${Math.random()*100}%;
+      --dur: ${2 + Math.random()*4}s;
+      --delay: ${Math.random()*4}s;
+    `;
+    container.appendChild(s);
+  }
+}
+
+// 花びら
+function spawnPetals(isLucky) {
+  const container = document.getElementById('petals');
+  container.innerHTML = '';
+  const emoji = isLucky ? ['🌸','✨','🌺','⭐','🎉'] : ['🍂','💧','🌫️'];
+  for (let i = 0; i < (isLucky ? 20 : 8); i++) {
+    const p = document.createElement('div');
+    p.className = 'petal';
+    const drift = (Math.random() - 0.5) * 200;
+    p.style.cssText = `
+      left: ${Math.random()*100}%;
+      --fall-dur: ${1.5 + Math.random()*2}s;
+      --fall-delay: ${Math.random()*1}s;
+      --drift: ${drift}px;
+    `;
+    p.textContent = emoji[Math.floor(Math.random()*emoji.length)];
+    container.appendChild(p);
+  }
+  setTimeout(() => container.innerHTML = '', 4000);
+}
+
+function drawOmikuji() {
+  const box = document.getElementById('omikujiBox');
+  box.classList.remove('shaking');
+  void box.offsetWidth;
+  box.classList.add('shaking');
+
+  setTimeout(() => {
+    const idx = weightedRandom();
+    const f = fortunes[idx];
+    showResult(f);
+  }, 500);
+}
+
+function showResult(f) {
+  document.getElementById('resultType').textContent = f.type;
+  document.getElementById('resultType').style.color = f.color;
+  document.getElementById('resultKeyword').textContent = f.keyword;
+  document.getElementById('resultMessage').textContent = f.message;
+
+  const itemsEl = document.getElementById('resultItems');
+  itemsEl.innerHTML = f.items.map(item => `
+    <div class="fortune-item">
+      <div class="fortune-label">${item.label}</div>
+      <div class="fortune-value">${item.value}</div>
+    </div>
+  `).join('');
+
+  const overlay = document.getElementById('resultOverlay');
+  overlay.classList.add('active');
+
+  const isLucky = ['大大吉','大吉','爆吉'].includes(f.type);
+  spawnPetals(isLucky);
+}
+
+function closeResult() {
+  document.getElementById('resultOverlay').classList.remove('active');
+}
+
+// 背景クリックで閉じる
+document.getElementById('resultOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeResult();
+});
+
+createSparks();
+</script>
+</body>
+</html>
